@@ -239,7 +239,7 @@ function WeeklyAnalysisModal({ analysis, onClose }) {
           </button>
           <div style={{ flex: 1, minWidth: 0 }}>
             <div style={{ fontWeight: 800, fontSize: '.95rem', color: '#fff', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-              {m.icon} Analyse de la semaine {analysis.week_number}
+              {m.icon} {d.titre || `Analyse de la semaine ${analysis.week_number}`}
             </div>
             {analysis.sent_at && (
               <div style={{ fontSize: '.65rem', color: 'rgba(255,255,255,.28)' }}>
@@ -333,7 +333,7 @@ function WeeklyAnalysisModal({ analysis, onClose }) {
           {conseil && (
             <div style={{ background: 'rgba(59,130,246,.07)', border: '1px solid rgba(59,130,246,.22)', borderRadius: 14, padding: '1.25rem 1.5rem' }}>
               <div style={{ fontSize: '.6rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '.12em', color: '#60A5FA', marginBottom: '.625rem' }}>→ Focus semaine prochaine</div>
-              <p style={{ fontSize: '.9rem', lineHeight: 1.75, margin: 0, color: 'rgba(255,255,255,.85)', textAlign: 'justify' }}>
+              <p style={{ fontSize: '.9rem', lineHeight: 1.75, margin: 0, color: 'rgba(255,255,255,.85)', textAlign: 'justify', whiteSpace: 'pre-line' }}>
                 {renderRich(conseil, '#60A5FA')}
               </p>
             </div>
@@ -589,7 +589,7 @@ export default function AthleteHome() {
                 <div style={{ fontSize: '1.6rem', lineHeight: 1, flexShrink: 0 }}>{m.icon}</div>
                 <div style={{ flex: 1, minWidth: 0 }}>
                   <div style={{ fontWeight: 800, fontSize: '.88rem', color: '#fff', marginBottom: '.15rem' }}>
-                    Analyse de la semaine {analysis.week_number}
+                    {d.titre || `Analyse de la semaine ${analysis.week_number}`}
                   </div>
                   <div style={{ fontSize: '.75rem', color: 'rgba(255,255,255,.4)' }}>
                     {doneReal}/{totalCount} séances effectuées

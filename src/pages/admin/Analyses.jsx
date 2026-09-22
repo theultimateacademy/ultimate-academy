@@ -361,7 +361,9 @@ function AnalysisModal({ analysis, athlete, onClose, onSend }) {
               {isSent ? '✅ Envoyée' : '✏️ Brouillon'}
             </div>
             <h3 style={{ margin: 0, fontSize: '1.05rem' }}>
-              {data0.is_monthly
+              {data0.titre
+                ? data0.titre
+                : data0.is_monthly
                 ? `Analyse du mois de ${data0.month || ''}`
                 : `Analyse de la semaine ${analysis.week_number}`}
             </h3>
