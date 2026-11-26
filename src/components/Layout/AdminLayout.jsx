@@ -59,6 +59,7 @@ const NAV = [
   { to: '/admin/messages',  icon: '💬', label: 'Messagerie' },
   { to: '/admin/ebooks',    icon: '📚', label: 'Ebooks' },
   { to: '/admin/sessions',  icon: '🗂',  label: 'Séances' },
+  { to: '/admin/musculation', icon: '🏋️', label: 'Musculation' },
 ]
 
 function AdminShell() {

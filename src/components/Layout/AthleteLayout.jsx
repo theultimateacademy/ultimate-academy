@@ -6,6 +6,7 @@ import { supabase } from '../../lib/supabase'
 const NAV = [
   { to: '/app/home',      icon: '🏠', label: 'Accueil' },
   { to: '/app/plan',      icon: '📋', label: 'Mon plan' },
+  { to: '/app/musculation', icon: '🏋️', label: 'Musculation', conditional: true },
   { to: '/app/strength',  icon: '💪', label: 'Renfo' },
   { to: '/app/drills',    icon: '🏃', label: 'Gammes' },
   { to: '/app/nutrition', icon: '🥗', label: 'Nutrition' },
@@ -19,6 +20,18 @@ export default function AthleteLayout() {
   const location  = useLocation()
   const [unread,         setUnread]         = useState(0)
   const [newAnalysis,    setNewAnalysis]    = useState(false)
+  const [hasStrengthPlan, setHasStrengthPlan] = useState(false)
+
+  // Le coach décide qui a accès à la musculation en lui assignant un plan — pas de
+  // champ profil dédié, on vérifie juste la présence d'un plan actif pour cet athlète.
+  useEffect(() => {
+    if (!profile?.id) return
+    supabase.from('strength_plans').select('id', { count: 'exact', head: true })
+      .eq('user_id', profile.id).eq('status', 'active')
+      .then(({ count }) => setHasStrengthPlan((count || 0) > 0))
+  }, [profile?.id])
+
+  const navItems = NAV.filter(item => !item.conditional || hasStrengthPlan)
 
   useEffect(() => {
     if (!profile?.id) return
@@ -102,7 +115,7 @@ export default function AthleteLayout() {
         </div>
 
         <nav className="sidebar-nav">
-          {NAV.map(item => (
+          {navItems.map(item => (
             <NavLink key={item.to} to={item.to}
               className={({ isActive }) => `sidebar-item${isActive ? ' active' : ''}`}>
               <span className="icon">{item.icon}</span>
@@ -164,7 +177,7 @@ export default function AthleteLayout() {
 
       {/* Mobile bottom nav */}
       <nav className="bottom-nav">
-        {NAV.map(item => (
+        {navItems.map(item => (
           <NavLink key={item.to} to={item.to}
             className={({ isActive }) => `bottom-nav-item${isActive ? ' active' : ''}`}>
             <span className="icon">{item.icon}</span>

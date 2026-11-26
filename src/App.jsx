@@ -38,6 +38,7 @@ import TrailCalculator from './pages/calculators/Trail'
 import AthleteHome         from './pages/athlete/Home'
 import AthletePlan         from './pages/athlete/Plan'
 import AthleteStrength     from './pages/athlete/Strength'
+import AthleteStrengthProgram from './pages/athlete/StrengthProgram'
 import AthleteNutrition    from './pages/athlete/Nutrition'
 import AthleteMessages     from './pages/athlete/Messages'
 import AthleteProfile      from './pages/athlete/Profile'
@@ -58,6 +59,7 @@ import ManualPlanBuilder    from './pages/admin/ManualPlanBuilder'
 import AdminAnalyses        from './pages/admin/Analyses'
 import AdminMessaging       from './pages/admin/Messaging'
 import AdminSessionLibrary  from './pages/admin/SessionLibrary'
+import AdminMusculation     from './pages/admin/Musculation'
 
 function RequireAuth({ children }) {
   const { user, loading } = useAuth()
@@ -124,6 +126,7 @@ function AppRoutes() {
         <Route path="home"       element={<AthleteHome />} />
         <Route path="plan"       element={<AthletePlan />} />
         <Route path="strength"   element={<AthleteStrength />} />
+        <Route path="musculation" element={<AthleteStrengthProgram />} />
         <Route path="nutrition"  element={<AthleteNutrition />} />
         <Route path="messages"   element={<AthleteMessages />} />
         <Route path="drills"     element={<AthleticDrills />} />
@@ -141,6 +144,7 @@ function AppRoutes() {
         <Route path="messages"  element={<AdminMessaging />} />
         <Route path="ebooks"    element={<AdminEbooks />} />
         <Route path="sessions"  element={<AdminSessionLibrary />} />
+        <Route path="musculation" element={<AdminMusculation />} />
       </Route>
 
       <Route path="/demo/strava-seance"    element={<DemoStravaSeance />} />

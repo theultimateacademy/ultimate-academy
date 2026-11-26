@@ -1010,6 +1010,13 @@ function AthleteDetailPanel({ athlete, onClose, onUpdated, onAlertDismissed }) {
   const [bilanResponses, setBilanResponses] = useState({}) // { [bilanId]: string }
   const [bilanSaving,  setBilanSaving]   = useState({}) // { [bilanId]: bool }
 
+  const [strengthExercises, setStrengthExercises] = useState([])
+  const [strengthPlans,     setStrengthPlans]     = useState([])
+  const [strength1rm,       setStrength1rm]       = useState([])
+  const [strengthLoaded,    setStrengthLoaded]    = useState(false)
+  const [strengthSaving,    setStrengthSaving]    = useState(false)
+  const [strengthEditing,   setStrengthEditing]   = useState(null) // plan en cours d'édition (copie locale)
+
   const currentWeekNum = getCurrentWeekNum(plan)
 
   // Auto-select current week when plan loads
@@ -1024,7 +1031,149 @@ function AthleteDetailPanel({ athlete, onClose, onUpdated, onAlertDismissed }) {
   useEffect(() => {
     sessionStorage.setItem(`admin_tab_${athlete.id}`, tab)
     if (tab === 'bilans' && !bilansLoaded) loadBilans()
+    if (tab === 'musculation' && !strengthLoaded) loadMusculation()
   }, [athlete.id, tab])
+
+  async function loadMusculation() {
+    try {
+      const [{ data: exos }, { data: plans }, { data: rms }] = await Promise.all([
+        supabase.from('strength_exercises').select('*').order('code'),
+        supabase.from('strength_plans').select('*').eq('user_id', athlete.id).order('created_at', { ascending: false }),
+        supabase.from('athlete_1rm').select('*').eq('user_id', athlete.id).order('tested_at', { ascending: false }),
+      ])
+      setStrengthExercises(exos || [])
+      setStrengthPlans(plans || [])
+      setStrength1rm(rms || [])
+    } finally {
+      setStrengthLoaded(true)
+    }
+  }
+
+  function latestOneRM(exerciseId) {
+    const row = strength1rm.find(r => r.exercise_id === exerciseId)
+    return row ? row.estimated_1rm_kg : null
+  }
+
+  function newStrengthPlan() {
+    setStrengthEditing({
+      id: null,
+      plan_data: { semaines: [{ numero: 1, seances: [] }] },
+    })
+  }
+
+  function addStrengthWeek() {
+    setStrengthEditing(p => ({
+      ...p,
+      plan_data: { semaines: [...p.plan_data.semaines, { numero: p.plan_data.semaines.length + 1, seances: [] }] },
+    }))
+  }
+
+  function addStrengthSession(weekIdx) {
+    setStrengthEditing(p => {
+      const semaines = p.plan_data.semaines.map((w, i) => i !== weekIdx ? w : {
+        ...w, seances: [...w.seances, { jour: 'Lundi', titre: 'Séance', exercices: [] }],
+      })
+      return { ...p, plan_data: { ...p.plan_data, semaines } }
+    })
+  }
+
+  function removeStrengthSession(weekIdx, sIdx) {
+    setStrengthEditing(p => {
+      const semaines = p.plan_data.semaines.map((w, i) => i !== weekIdx ? w : {
+        ...w, seances: w.seances.filter((_, j) => j !== sIdx),
+      })
+      return { ...p, plan_data: { ...p.plan_data, semaines } }
+    })
+  }
+
+  function updateStrengthSession(weekIdx, sIdx, patch) {
+    setStrengthEditing(p => {
+      const semaines = p.plan_data.semaines.map((w, i) => i !== weekIdx ? w : {
+        ...w, seances: w.seances.map((s, j) => j !== sIdx ? s : { ...s, ...patch }),
+      })
+      return { ...p, plan_data: { ...p.plan_data, semaines } }
+    })
+  }
+
+  function addStrengthExercise(weekIdx, sIdx) {
+    const first = strengthExercises[0]
+    if (!first) return
+    setStrengthEditing(p => {
+      const semaines = p.plan_data.semaines.map((w, i) => i !== weekIdx ? w : {
+        ...w, seances: w.seances.map((s, j) => j !== sIdx ? s : {
+          ...s, exercices: [...(s.exercices || []), { exercise_id: first.id, series: 3, reps: 8, pct_1rm: 75, rpe_cible: 7 }],
+        }),
+      })
+      return { ...p, plan_data: { ...p.plan_data, semaines } }
+    })
+  }
+
+  function updateStrengthExercise(weekIdx, sIdx, exIdx, patch) {
+    setStrengthEditing(p => {
+      const semaines = p.plan_data.semaines.map((w, i) => i !== weekIdx ? w : {
+        ...w, seances: w.seances.map((s, j) => j !== sIdx ? s : {
+          ...s, exercices: s.exercices.map((ex, k) => k !== exIdx ? ex : { ...ex, ...patch }),
+        }),
+      })
+      return { ...p, plan_data: { ...p.plan_data, semaines } }
+    })
+  }
+
+  function removeStrengthExercise(weekIdx, sIdx, exIdx) {
+    setStrengthEditing(p => {
+      const semaines = p.plan_data.semaines.map((w, i) => i !== weekIdx ? w : {
+        ...w, seances: w.seances.map((s, j) => j !== sIdx ? s : {
+          ...s, exercices: s.exercices.filter((_, k) => k !== exIdx),
+        }),
+      })
+      return { ...p, plan_data: { ...p.plan_data, semaines } }
+    })
+  }
+
+  async function saveStrengthPlan() {
+    setStrengthSaving(true)
+    try {
+      if (strengthEditing.id) {
+        await adminFetch(`/api/admin/strength-plans/${strengthEditing.id}`, {
+          method: 'PATCH', body: JSON.stringify({ plan_data: strengthEditing.plan_data }),
+        })
+      } else {
+        await adminFetch('/api/admin/strength-plans', {
+          method: 'POST', body: JSON.stringify({ userId: athlete.id, plan_data: strengthEditing.plan_data }),
+        })
+      }
+      setStrengthEditing(null)
+      setStrengthLoaded(false)
+      await loadMusculation()
+      showSaveToast('✓ Plan musculation enregistré')
+    } catch (err) {
+      showSaveToast('✗ ' + err.message, false)
+    } finally {
+      setStrengthSaving(false)
+    }
+  }
+
+  async function activateStrengthPlan(planId) {
+    try {
+      await adminFetch(`/api/admin/strength-plans/${planId}/activate`, { method: 'POST' })
+      setStrengthLoaded(false)
+      await loadMusculation()
+      showSaveToast('✓ Plan musculation activé')
+    } catch (err) {
+      showSaveToast('✗ ' + err.message, false)
+    }
+  }
+
+  async function deleteStrengthPlan(planId) {
+    if (!window.confirm('Supprimer ce plan musculation ?')) return
+    try {
+      await adminFetch(`/api/admin/strength-plans/${planId}`, { method: 'DELETE' })
+      setStrengthLoaded(false)
+      await loadMusculation()
+    } catch (err) {
+      showSaveToast('✗ ' + err.message, false)
+    }
+  }
 
   async function loadBilans() {
     try {
@@ -1284,6 +1433,7 @@ function AthleteDetailPanel({ athlete, onClose, onUpdated, onAlertDismissed }) {
     { v:'plan',     l:`📋 Plan${plan ? ` · S${currentWeekNum}` : ''}` },
     { v:'retours',  l:`📊 Retours (${planComps.length})` },
     { v:'bilans',   l:'📝 Bilans' },
+    { v:'musculation', l:'🏋️ Musculation' },
     ...(alerts.length > 0 ? [{ v:'alertes', l:`⚠️ Alertes (${alerts.length})` }] : []),
   ]
 
@@ -2117,6 +2267,128 @@ CREATE POLICY "Athletes read own" ON public.weekly_bilans
                         </div>
                       )
                     })}
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* ══════════ MUSCULATION ══════════ */}
+            {tab === 'musculation' && (
+              <div className="coach-tab-pane" style={{ maxWidth:760, margin:'0 auto', padding:'1.5rem' }}>
+                {!strengthLoaded ? (
+                  <div style={{ textAlign:'center', padding:'3rem', color:'var(--text-muted)' }}>Chargement...</div>
+                ) : strengthEditing ? (
+                  <div>
+                    <div style={{ display:'flex', justifyContent:'space-between', alignItems:'center', marginBottom:'1rem' }}>
+                      <h3 style={{ margin:0 }}>{strengthEditing.id ? 'Modifier le plan' : 'Nouveau plan musculation'}</h3>
+                      <div style={{ display:'flex', gap:'.5rem' }}>
+                        <button onClick={() => setStrengthEditing(null)} style={{ padding:'.4rem .9rem', borderRadius:8, border:'1px solid var(--border)', background:'none', color:'var(--text-muted)', cursor:'pointer', fontFamily:'inherit', fontSize:'.82rem' }}>Annuler</button>
+                        <button onClick={saveStrengthPlan} disabled={strengthSaving} style={{ padding:'.4rem 1.1rem', borderRadius:8, border:'none', background:'var(--gradient)', color:'#fff', fontWeight:700, cursor:'pointer', fontFamily:'inherit', fontSize:'.82rem', opacity: strengthSaving?.6:1 }}>
+                          {strengthSaving ? 'Sauvegarde…' : '💾 Enregistrer'}
+                        </button>
+                      </div>
+                    </div>
+
+                    {strengthEditing.plan_data.semaines.map((w, weekIdx) => (
+                      <div key={weekIdx} style={{ background:'var(--surface-2)', borderRadius:12, padding:'1rem', marginBottom:'1rem' }}>
+                        <div style={{ fontWeight:700, marginBottom:'.75rem' }}>Semaine {w.numero}</div>
+                        {w.seances.map((s, sIdx) => (
+                          <div key={sIdx} style={{ background:'var(--bg)', border:'1px solid var(--border)', borderRadius:10, padding:'.75rem', marginBottom:'.6rem' }}>
+                            <div style={{ display:'flex', gap:'.5rem', marginBottom:'.5rem', alignItems:'center' }}>
+                              <select value={s.jour} onChange={e => updateStrengthSession(weekIdx, sIdx, { jour: e.target.value })} style={{ ...inp, width:120 }}>
+                                {['Lundi','Mardi','Mercredi','Jeudi','Vendredi','Samedi','Dimanche'].map(d => <option key={d} value={d}>{d}</option>)}
+                              </select>
+                              <input value={s.titre} onChange={e => updateStrengthSession(weekIdx, sIdx, { titre: e.target.value })} style={{ ...inp, flex:1 }} placeholder="Titre de la séance" />
+                              <button onClick={() => removeStrengthSession(weekIdx, sIdx)} style={{ padding:'.3rem .6rem', borderRadius:7, border:'1px solid rgba(239,68,68,.3)', background:'rgba(239,68,68,.08)', color:'#FCA5A5', cursor:'pointer', fontFamily:'inherit', fontSize:'.78rem' }}>🗑️</button>
+                            </div>
+                            {(s.exercices || []).map((ex, exIdx) => {
+                              const oneRM = latestOneRM(ex.exercise_id)
+                              const charge = oneRM ? Math.round(oneRM * (ex.pct_1rm/100) * 2) / 2 : null
+                              return (
+                                <div key={exIdx} style={{ display:'flex', gap:'.4rem', alignItems:'center', marginBottom:'.4rem', flexWrap:'wrap' }}>
+                                  <select value={ex.exercise_id} onChange={e => updateStrengthExercise(weekIdx, sIdx, exIdx, { exercise_id: e.target.value })} style={{ ...inp, flex:2, minWidth:160 }}>
+                                    {strengthExercises.map(opt => <option key={opt.id} value={opt.id}>{opt.code} — {opt.name}</option>)}
+                                  </select>
+                                  <input type="number" value={ex.series} onChange={e => updateStrengthExercise(weekIdx, sIdx, exIdx, { series: parseInt(e.target.value)||0 })} style={{ ...inp, width:55 }} title="Séries" />
+                                  <span style={{ fontSize:'.75rem', color:'var(--text-muted)' }}>×</span>
+                                  <input type="number" value={ex.reps} onChange={e => updateStrengthExercise(weekIdx, sIdx, exIdx, { reps: parseInt(e.target.value)||0 })} style={{ ...inp, width:55 }} title="Reps" />
+                                  <span style={{ fontSize:'.75rem', color:'var(--text-muted)' }}>@</span>
+                                  <input type="number" value={ex.pct_1rm} onChange={e => updateStrengthExercise(weekIdx, sIdx, exIdx, { pct_1rm: parseInt(e.target.value)||0 })} style={{ ...inp, width:55 }} title="%1RM" />
+                                  <span style={{ fontSize:'.75rem', color:'var(--text-muted)' }}>%1RM</span>
+                                  <span style={{ fontSize:'.78rem', fontWeight:700, color: charge ? '#34D399' : 'var(--text-muted)', minWidth:90 }}>
+                                    {charge ? `≈ ${charge} kg` : 'pas de 1RM'}
+                                  </span>
+                                  <button onClick={() => removeStrengthExercise(weekIdx, sIdx, exIdx)} style={{ padding:'.2rem .5rem', borderRadius:6, border:'1px solid rgba(239,68,68,.3)', background:'rgba(239,68,68,.08)', color:'#FCA5A5', cursor:'pointer', fontFamily:'inherit', fontSize:'.72rem' }}>✕</button>
+                                </div>
+                              )
+                            })}
+                            <button onClick={() => addStrengthExercise(weekIdx, sIdx)} style={{ marginTop:'.3rem', padding:'.3rem .7rem', borderRadius:7, border:'1px dashed var(--border)', background:'none', color:'var(--text-muted)', cursor:'pointer', fontFamily:'inherit', fontSize:'.78rem' }}>
+                              + Exercice
+                            </button>
+                          </div>
+                        ))}
+                        <button onClick={() => addStrengthSession(weekIdx)} style={{ padding:'.35rem .8rem', borderRadius:8, border:'1px dashed var(--border)', background:'none', color:'var(--text-muted)', cursor:'pointer', fontFamily:'inherit', fontSize:'.8rem' }}>
+                          + Séance
+                        </button>
+                      </div>
+                    ))}
+                    <button onClick={addStrengthWeek} style={{ padding:'.45rem 1rem', borderRadius:8, border:'1px dashed var(--border)', background:'none', color:'var(--text-muted)', cursor:'pointer', fontFamily:'inherit', fontSize:'.82rem' }}>
+                      + Semaine
+                    </button>
+                  </div>
+                ) : (
+                  <div>
+                    <div style={{ display:'flex', justifyContent:'space-between', alignItems:'center', marginBottom:'1.25rem' }}>
+                      <h3 style={{ margin:0 }}>🏋️ Plans musculation</h3>
+                      <button onClick={newStrengthPlan} style={{ padding:'.45rem 1.1rem', borderRadius:8, border:'none', background:'var(--gradient)', color:'#fff', fontWeight:700, cursor:'pointer', fontFamily:'inherit', fontSize:'.82rem' }}>
+                        + Nouveau plan
+                      </button>
+                    </div>
+
+                    {strength1rm.length > 0 && (
+                      <div style={{ background:'var(--surface-2)', borderRadius:12, padding:'1rem', marginBottom:'1.25rem' }}>
+                        <div style={{ fontSize:'.72rem', fontWeight:700, textTransform:'uppercase', letterSpacing:'.08em', color:'var(--text-muted)', marginBottom:'.6rem' }}>1RM testés</div>
+                        <div style={{ display:'flex', flexDirection:'column', gap:'.35rem' }}>
+                          {strength1rm.map(r => {
+                            const ex = strengthExercises.find(e => e.id === r.exercise_id)
+                            return (
+                              <div key={r.id} style={{ display:'flex', justifyContent:'space-between', fontSize:'.82rem' }}>
+                                <span>{ex?.name || r.exercise_id}</span>
+                                <span style={{ fontWeight:700, color:'#34D399' }}>≈ {r.estimated_1rm_kg} kg <span style={{ color:'var(--text-muted)', fontWeight:400 }}>({r.tested_weight_kg}kg × {r.tested_reps})</span></span>
+                              </div>
+                            )
+                          })}
+                        </div>
+                      </div>
+                    )}
+
+                    {strengthPlans.length === 0 ? (
+                      <p style={{ color:'var(--text-muted)', textAlign:'center', padding:'2rem' }}>Aucun plan musculation pour cet athlète.</p>
+                    ) : (
+                      <div style={{ display:'flex', flexDirection:'column', gap:'.6rem' }}>
+                        {strengthPlans.map(p => (
+                          <div key={p.id} style={{ background:'var(--surface-2)', border:'1px solid var(--border)', borderRadius:12, padding:'1rem' }}>
+                            <div style={{ display:'flex', justifyContent:'space-between', alignItems:'center' }}>
+                              <div>
+                                <span style={{ fontWeight:700, marginRight:'.5rem' }}>
+                                  {p.status === 'active' ? '🟢 Actif' : p.status === 'completed' ? '⚪ Terminé' : '🟡 En attente'}
+                                </span>
+                                <span style={{ fontSize:'.78rem', color:'var(--text-muted)' }}>
+                                  {p.plan_data?.semaines?.length || 0} semaine(s) · créé le {new Date(p.created_at).toLocaleDateString('fr-FR')}
+                                </span>
+                              </div>
+                              <div style={{ display:'flex', gap:'.4rem' }}>
+                                <button onClick={() => setStrengthEditing(p)} style={{ padding:'.3rem .7rem', borderRadius:7, border:'1px solid var(--border)', background:'none', color:'var(--text-muted)', cursor:'pointer', fontFamily:'inherit', fontSize:'.78rem' }}>✏️ Éditer</button>
+                                {p.status === 'pending' && (
+                                  <button onClick={() => activateStrengthPlan(p.id)} style={{ padding:'.3rem .7rem', borderRadius:7, border:'none', background:'rgba(16,185,129,.15)', color:'#34D399', cursor:'pointer', fontFamily:'inherit', fontSize:'.78rem', fontWeight:700 }}>Activer</button>
+                                )}
+                                <button onClick={() => deleteStrengthPlan(p.id)} style={{ padding:'.3rem .7rem', borderRadius:7, border:'1px solid rgba(239,68,68,.3)', background:'rgba(239,68,68,.08)', color:'#FCA5A5', cursor:'pointer', fontFamily:'inherit', fontSize:'.78rem' }}>🗑️</button>
+                              </div>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    )}
                   </div>
                 )}
               </div>

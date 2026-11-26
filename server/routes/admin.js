@@ -369,4 +369,99 @@ router.post('/athletes/:id/free-activate', async (req, res) => {
   }
 });
 
+// ─── Musculation — bibliothèque d'exercices ─────────────────────────────────
+
+router.post('/strength-exercises', async (req, res) => {
+  const { code, name, category, movement, contraction, equipment, instructions, coach_notes } = req.body;
+  if (!code || !name || !category) return res.status(400).json({ error: 'Missing params' });
+  try {
+    const { data, error } = await supabase.from('strength_exercises')
+      .insert({ code, name, category, movement, contraction, equipment, instructions, coach_notes })
+      .select().single();
+    if (error) throw error;
+    res.json({ success: true, exercise: data });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+router.patch('/strength-exercises/:id', async (req, res) => {
+  const { id } = req.params;
+  try {
+    const { data, error } = await supabase.from('strength_exercises')
+      .update(req.body).eq('id', id).select().single();
+    if (error) throw error;
+    res.json({ success: true, exercise: data });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+router.delete('/strength-exercises/:id', async (req, res) => {
+  const { id } = req.params;
+  try {
+    const { error } = await supabase.from('strength_exercises').delete().eq('id', id);
+    if (error) throw error;
+    res.json({ success: true });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// ─── Musculation — plans ─────────────────────────────────────────────────────
+
+router.post('/strength-plans', async (req, res) => {
+  const { userId, plan_data } = req.body;
+  if (!userId || !plan_data) return res.status(400).json({ error: 'Missing params' });
+  try {
+    const { data, error } = await supabase.from('strength_plans')
+      .insert({ user_id: userId, plan_data, status: 'pending' }).select().single();
+    if (error) throw error;
+    res.json({ success: true, plan: data });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+router.patch('/strength-plans/:planId', async (req, res) => {
+  const { planId } = req.params;
+  const { plan_data } = req.body;
+  if (!plan_data) return res.status(400).json({ error: 'Missing params' });
+  try {
+    const { data, error } = await supabase.from('strength_plans')
+      .update({ plan_data }).eq('id', planId).select().single();
+    if (error) throw error;
+    res.json({ success: true, plan: data });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+router.post('/strength-plans/:planId/activate', async (req, res) => {
+  const { planId } = req.params;
+  try {
+    const { data: plan } = await supabase.from('strength_plans').select('user_id').eq('id', planId).single();
+    if (!plan) return res.status(404).json({ error: 'Plan not found' });
+    await supabase.from('strength_plans').update({ status: 'completed' })
+      .eq('user_id', plan.user_id).eq('status', 'active');
+    const { error } = await supabase.from('strength_plans')
+      .update({ status: 'active', activated_at: new Date().toISOString() }).eq('id', planId);
+    if (error) throw error;
+    res.json({ success: true });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+router.delete('/strength-plans/:planId', async (req, res) => {
+  const { planId } = req.params;
+  try {
+    const { error } = await supabase.from('strength_plans').delete().eq('id', planId);
+    if (error) throw error;
+    res.json({ success: true });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
 module.exports = router;
