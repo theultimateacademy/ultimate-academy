@@ -3,6 +3,7 @@ import { supabase } from '../../lib/supabase'
 import { OBJECTIVE_LABELS, LEVEL_LABELS, SESSION_TYPE_COLORS } from '../../lib/utils'
 import { api } from '../../lib/api'
 import { adminFetch } from '../../lib/adminFetch'
+import { SESSION_TYPES as STRENGTH_SESSION_TYPES, MUSCLE_GROUPS } from '../../lib/strength'
 import LoadingSpinner from '../../components/UI/LoadingSpinner'
 import WeeklyVolumeChart from '../../components/WeeklyVolumeChart'
 
@@ -1071,7 +1072,7 @@ function AthleteDetailPanel({ athlete, onClose, onUpdated, onAlertDismissed }) {
   function addStrengthSession(weekIdx) {
     setStrengthEditing(p => {
       const semaines = p.plan_data.semaines.map((w, i) => i !== weekIdx ? w : {
-        ...w, seances: [...w.seances, { jour: 'Lundi', titre: 'Séance', exercices: [] }],
+        ...w, seances: [...w.seances, { jour: 'Lundi', type: 'Push', titre: 'Séance Push', exercices: [] }],
       })
       return { ...p, plan_data: { ...p.plan_data, semaines } }
     })
@@ -2294,11 +2295,17 @@ CREATE POLICY "Athletes read own" ON public.weekly_bilans
                         <div style={{ fontWeight:700, marginBottom:'.75rem' }}>Semaine {w.numero}</div>
                         {w.seances.map((s, sIdx) => (
                           <div key={sIdx} style={{ background:'var(--bg)', border:'1px solid var(--border)', borderRadius:10, padding:'.75rem', marginBottom:'.6rem' }}>
-                            <div style={{ display:'flex', gap:'.5rem', marginBottom:'.5rem', alignItems:'center' }}>
+                            <div style={{ display:'flex', gap:'.5rem', marginBottom:'.5rem', alignItems:'center', flexWrap:'wrap' }}>
                               <select value={s.jour} onChange={e => updateStrengthSession(weekIdx, sIdx, { jour: e.target.value })} style={{ ...inp, width:120 }}>
                                 {['Lundi','Mardi','Mercredi','Jeudi','Vendredi','Samedi','Dimanche'].map(d => <option key={d} value={d}>{d}</option>)}
                               </select>
-                              <input value={s.titre} onChange={e => updateStrengthSession(weekIdx, sIdx, { titre: e.target.value })} style={{ ...inp, flex:1 }} placeholder="Titre de la séance" />
+                              <select value={s.type || 'Push'} onChange={e => {
+                                  const type = e.target.value
+                                  updateStrengthSession(weekIdx, sIdx, { type, titre: `Séance ${STRENGTH_SESSION_TYPES[type]?.label || type}` })
+                                }} style={{ ...inp, width:130 }}>
+                                {Object.entries(STRENGTH_SESSION_TYPES).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}
+                              </select>
+                              <input value={s.titre} onChange={e => updateStrengthSession(weekIdx, sIdx, { titre: e.target.value })} style={{ ...inp, flex:1, minWidth:140 }} placeholder="Titre de la séance" />
                               <button onClick={() => removeStrengthSession(weekIdx, sIdx)} style={{ padding:'.3rem .6rem', borderRadius:7, border:'1px solid rgba(239,68,68,.3)', background:'rgba(239,68,68,.08)', color:'#FCA5A5', cursor:'pointer', fontFamily:'inherit', fontSize:'.78rem' }}>🗑️</button>
                             </div>
                             {(s.exercices || []).map((ex, exIdx) => {
@@ -2306,8 +2313,8 @@ CREATE POLICY "Athletes read own" ON public.weekly_bilans
                               const charge = oneRM ? Math.round(oneRM * (ex.pct_1rm/100) * 2) / 2 : null
                               return (
                                 <div key={exIdx} style={{ display:'flex', gap:'.4rem', alignItems:'center', marginBottom:'.4rem', flexWrap:'wrap' }}>
-                                  <select value={ex.exercise_id} onChange={e => updateStrengthExercise(weekIdx, sIdx, exIdx, { exercise_id: e.target.value })} style={{ ...inp, flex:2, minWidth:160 }}>
-                                    {strengthExercises.map(opt => <option key={opt.id} value={opt.id}>{opt.code} — {opt.name}</option>)}
+                                  <select value={ex.exercise_id} onChange={e => updateStrengthExercise(weekIdx, sIdx, exIdx, { exercise_id: e.target.value })} style={{ ...inp, flex:2, minWidth:200 }}>
+                                    {strengthExercises.map(opt => <option key={opt.id} value={opt.id}>{opt.code} — {opt.name} ({MUSCLE_GROUPS[opt.muscle_group]?.label || opt.muscle_group})</option>)}
                                   </select>
                                   <input type="number" value={ex.series} onChange={e => updateStrengthExercise(weekIdx, sIdx, exIdx, { series: parseInt(e.target.value)||0 })} style={{ ...inp, width:55 }} title="Séries" />
                                   <span style={{ fontSize:'.75rem', color:'var(--text-muted)' }}>×</span>

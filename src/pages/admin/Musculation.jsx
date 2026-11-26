@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react'
 import { supabase } from '../../lib/supabase'
 import { adminFetch } from '../../lib/adminFetch'
-import { EXERCISE_CATEGORIES, CONTRACTION_LABELS } from '../../lib/strength'
+import { EXERCISE_CATEGORIES, MUSCLE_GROUPS, CONTRACTION_LABELS } from '../../lib/strength'
 import LoadingSpinner from '../../components/UI/LoadingSpinner'
 
 const inp = { width:'100%', padding:'.4rem .7rem', border:'1.5px solid var(--primary)',
@@ -10,7 +10,7 @@ const inp = { width:'100%', padding:'.4rem .7rem', border:'1.5px solid var(--pri
 
 function ExerciseForm({ exercise, onSave, onCancel, saving }) {
   const [form, setForm] = useState(exercise || {
-    code: '', name: '', category: 'push', movement: '', contraction: 'concentrique',
+    code: '', name: '', category: 'push', muscle_group: 'pecs', movement: '', contraction: 'concentrique',
     equipment: '', instructions: '', coach_notes: '',
   })
   const set = (k, v) => setForm(f => ({ ...f, [k]: v }))
@@ -42,6 +42,12 @@ function ExerciseForm({ exercise, onSave, onCancel, saving }) {
         </div>
       </div>
       <div style={{ display: 'flex', gap: '.6rem' }}>
+        <div style={{ flex: 1 }}>
+          <label style={{ fontSize: '.72rem', color: 'var(--text-muted)', display: 'block', marginBottom: '.25rem' }}>Muscle</label>
+          <select style={inp} value={form.muscle_group || ''} onChange={e => set('muscle_group', e.target.value)}>
+            {Object.entries(MUSCLE_GROUPS).map(([k, v]) => <option key={k} value={k}>{v.icon} {v.label}</option>)}
+          </select>
+        </div>
         <div style={{ flex: 1 }}>
           <label style={{ fontSize: '.72rem', color: 'var(--text-muted)', display: 'block', marginBottom: '.25rem' }}>Mouvement</label>
           <input style={inp} value={form.movement || ''} onChange={e => set('movement', e.target.value)} placeholder="press horizontal, squat, hinge..." />
@@ -86,6 +92,11 @@ function ExerciseCard({ ex, expanded, onToggle, onEdit, onDelete }) {
         <span style={{ fontSize: '.75rem', color: 'rgba(255,255,255,.45)', background: 'rgba(255,255,255,.06)', borderRadius: 5, padding: '1px 7px' }}>
           {cat.icon} {cat.label}
         </span>
+        {ex.muscle_group && MUSCLE_GROUPS[ex.muscle_group] && (
+          <span style={{ fontSize: '.75rem', color: 'rgba(255,255,255,.45)', background: 'rgba(255,255,255,.06)', borderRadius: 5, padding: '1px 7px' }}>
+            {MUSCLE_GROUPS[ex.muscle_group].icon} {MUSCLE_GROUPS[ex.muscle_group].label}
+          </span>
+        )}
         {ex.contraction && (
           <span style={{ fontSize: '.75rem', color: 'rgba(255,255,255,.45)', background: 'rgba(255,255,255,.06)', borderRadius: 5, padding: '1px 7px' }}>
             {CONTRACTION_LABELS[ex.contraction] || ex.contraction}
@@ -130,6 +141,7 @@ export default function AdminMusculation() {
   const [exercises, setExercises] = useState([])
   const [loading,   setLoading]   = useState(true)
   const [category,  setCategory]  = useState('all')
+  const [muscle,    setMuscle]    = useState('all')
   const [search,    setSearch]    = useState('')
   const [expanded,  setExpanded]  = useState(null)
   const [editing,   setEditing]   = useState(null)   // null | 'new' | exercise object
@@ -173,6 +185,7 @@ export default function AdminMusculation() {
 
   const filtered = exercises.filter(ex => {
     if (category !== 'all' && ex.category !== category) return false
+    if (muscle !== 'all' && ex.muscle_group !== muscle) return false
     if (search) {
       const q = search.toLowerCase()
       return ex.code?.toLowerCase().includes(q) || ex.name?.toLowerCase().includes(q) || ex.movement?.toLowerCase().includes(q)
@@ -202,6 +215,19 @@ export default function AdminMusculation() {
         ))}
         <input value={search} onChange={e => setSearch(e.target.value)} placeholder="Rechercher…"
           style={{ ...inp, flex: 1, minWidth: 160, maxWidth: 260 }} />
+      </div>
+
+      <div style={{ display: 'flex', gap: '.5rem', marginBottom: '1.25rem', flexWrap: 'wrap' }}>
+        {['all', ...Object.keys(MUSCLE_GROUPS)].map(m => (
+          <button key={m} onClick={() => setMuscle(m)} style={{
+            padding: '.3rem .8rem', borderRadius: 8, fontSize: '.78rem', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit',
+            border: `1px solid ${muscle === m ? '#60A5FA' : 'var(--border)'}`,
+            background: muscle === m ? 'rgba(59,130,246,.15)' : 'var(--surface-2)',
+            color: muscle === m ? '#60A5FA' : 'var(--text-muted)',
+          }}>
+            {m === 'all' ? 'Tous muscles' : `${MUSCLE_GROUPS[m].icon} ${MUSCLE_GROUPS[m].label}`}
+          </button>
+        ))}
       </div>
 
       <div style={{ display: 'flex', flexDirection: 'column', gap: '.6rem' }}>

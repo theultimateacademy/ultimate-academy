@@ -26,6 +26,29 @@ export const EXERCISE_CATEGORIES = {
   core: { label: 'Core', icon: '🔥', color: '#E8237A' },
 }
 
+// Groupe musculaire — tag plus fin que la catégorie push/pull/legs/core, utilisé pour
+// filtrer/organiser la bibliothèque par muscle plutôt que par split d'entraînement.
+export const MUSCLE_GROUPS = {
+  pecs:    { label: 'Pecs',    icon: '🫀' },
+  dos:     { label: 'Dos',     icon: '🔙' },
+  biceps:  { label: 'Biceps',  icon: '💪' },
+  triceps: { label: 'Triceps', icon: '🦾' },
+  epaules: { label: 'Épaules', icon: '🏔️' },
+  jambes:  { label: 'Jambes',  icon: '🦵' },
+  abdos:   { label: 'Abdos',   icon: '🔥' },
+}
+
+// Type de séance (choisi par le coach à la construction du plan) — s'affiche côté
+// athlète comme un vrai type de séance ("Séance Push"), avec la même couleur que la
+// catégorie d'exercice correspondante pour rester cohérent visuellement.
+export const SESSION_TYPES = {
+  Push: { label: 'Push', color: EXERCISE_CATEGORIES.push.color },
+  Pull: { label: 'Pull', color: EXERCISE_CATEGORIES.pull.color },
+  Legs: { label: 'Legs', color: EXERCISE_CATEGORIES.legs.color },
+  Core: { label: 'Core', color: EXERCISE_CATEGORIES.core.color },
+  Full: { label: 'Full Body', color: '#8B2FC9' },
+}
+
 export const CONTRACTION_LABELS = {
   concentrique: 'Concentrique',
   excentrique:  'Excentrique',
