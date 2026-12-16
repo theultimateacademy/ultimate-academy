@@ -633,8 +633,17 @@ function CoachSessionModal({ session, weekNum, sessionIdx, completion, onClose, 
     // EF — clean centered display (not for sortie longue which has fixed pace + richer corps text)
     if (sType.includes('endurance fondamentale') || sType === 'ef') {
       const allOk   = (session.allures || []).filter(a => a?.allure_min_km)
-      const paceMin = allOk.find(a => (a.pourcentage_vma || 0) <= 66) || allOk[0]
-      const paceMax = allOk.find(a => (a.pourcentage_vma || 0) >= 70 && a !== paceMin) || null
+      let paceMinLabel = allOk.find(a => (a.pourcentage_vma || 0) <= 66)?.allure_min_km || allOk[0]?.allure_min_km
+      let paceMaxLabel = allOk.find(a => (a.pourcentage_vma || 0) >= 70)?.allure_min_km
+      let pctLabel = '65 à 72% VMA'
+      // L'EF ne remplit jamais allures[] (corps = texte seul, par convention) — l'allure précise
+      // calculée pour cet athlète n'existe donc que dans le texte du corps, pas dans allures[].
+      if (!paceMinLabel) {
+        const m = mainSet.match(/à\s*(\d+'\d{2})\/km\s*[–-]\s*(\d+'\d{2})\/km\s*\((\d+)-(\d+)%\s*VMA\)/i)
+        if (m) {
+          paceMinLabel = m[1] + '/km'; paceMaxLabel = m[2] + '/km'; pctLabel = `${m[3]} à ${m[4]}% VMA`
+        }
+      }
       return (
         <div style={{ padding:'.75rem 0', textAlign:'center' }}>
           <div style={{ fontSize:'3.2rem', fontWeight:900, lineHeight:1, color:'#fff' }}>{session.duree_min}</div>
@@ -642,15 +651,14 @@ function CoachSessionModal({ session, weekNum, sessionIdx, completion, onClose, 
           <div style={{ display:'inline-flex', alignItems:'center', gap:'.5rem',
             background:`${color}14`, borderRadius:99, padding:'.4rem 1rem',
             border:`1px solid ${color}30`, marginBottom:'.75rem' }}>
-            {paceMin && <span style={{ fontSize:'.95rem', fontWeight:700, color }}>{paceMin.allure_min_km}</span>}
-            {paceMax && <>
+            {paceMinLabel && <span style={{ fontSize:'.95rem', fontWeight:700, color }}>{paceMinLabel}</span>}
+            {paceMaxLabel && <>
               <span style={{ color:'rgba(255,255,255,.3)', fontSize:'.8rem' }}>à</span>
-              <span style={{ fontSize:'.95rem', fontWeight:700, color }}>{paceMax.allure_min_km}</span>
+              <span style={{ fontSize:'.95rem', fontWeight:700, color }}>{paceMaxLabel}</span>
             </>}
-            <span style={{ fontSize:'.7rem', color:'rgba(255,255,255,.35)' }}>/km</span>
           </div>
           <div style={{ fontSize:'.75rem', color:'rgba(255,255,255,.35)', fontStyle:'italic' }}>
-            65 à 72% VMA · allure au ressenti
+            {pctLabel} · allure au ressenti
           </div>
         </div>
       )
